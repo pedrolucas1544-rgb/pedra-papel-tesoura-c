@@ -1,6 +1,6 @@
+#include "database.h"
 #include <ctype.h>
 #include <errno.h>
-#include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,7 +57,7 @@ static bool ler_inteiro_faixa(const char *prompt, int min, int max, int *saida) 
         printf("%s", prompt);
 
         if (fgets(buffer, sizeof(buffer), stdin) == NULL) {
-            return false; /* EOF ou erro de leitura */
+            return false;
         }
 
         if (strchr(buffer, '\n') == NULL) {
@@ -136,10 +136,21 @@ static void exibir_menu(void) {
 }
 
 int main(void) {
+    sqlite3 *db = NULL;
+    if (!db_abrir_e_inicializar(&db, "database/jogo.db")) {
+        return 1;
+    }
+
+    PlacarBanco historico = {0};
+    if (db_carregar_placar(db, &historico)) {
+        printf("Historico geral no banco -> Partidas: %d | Vitorias: %d | Derrotas: %d | Empates: %d\n",
+               historico.total_partidas, historico.vitorias,
+               historico.derrotas, historico.empates);
+    }
+
     Placar placar = {0, 0, 0};
     int opcao = 0;
 
-    /* Inicializa a semente aleatória uma única vez no início do programa */
     srand((unsigned int)time(NULL));
 
     while (true) {
@@ -157,9 +168,18 @@ int main(void) {
         printf("PC escolheu:   %s\n", nome_jogada(pc));
         printf("Resultado:     %s\n", nome_resultado(resultado));
 
+        if (!db_salvar_partida(db, "Jogador",
+                               nome_jogada(jogador),
+                               nome_jogada(pc),
+                               nome_resultado(resultado))) {
+            fprintf(stderr, "Aviso: nao foi possivel salvar esta rodada no banco.\n");
+        }
+
         atualizar_placar(&placar, resultado);
         exibir_placar(&placar);
     }
+
+    db_fechar(db);
 
     printf("\nJogo encerrado!\n");
     exibir_placar(&placar);
