@@ -134,7 +134,6 @@ static void exibir_menu(void) {
     printf("3 - Tesoura\n");
     printf("0 - Sair\n");
 }
-
 int main(void) {
     sqlite3 *db = NULL;
     if (!db_abrir_e_inicializar(&db, "database/jogo.db")) {
@@ -147,6 +146,9 @@ int main(void) {
                historico.total_partidas, historico.vitorias,
                historico.derrotas, historico.empates);
     }
+
+    // 1) Garante que o frontend/dados.js já fique atualizado ao abrir o jogo
+    db_exportar_dados_js(db, "frontend/dados.js");
 
     Placar placar = {0, 0, 0};
     int opcao = 0;
@@ -173,6 +175,9 @@ int main(void) {
                                nome_jogada(pc),
                                nome_resultado(resultado))) {
             fprintf(stderr, "Aviso: nao foi possivel salvar esta rodada no banco.\n");
+        } else {
+            // 2) Atualiza o frontend/dados.js toda vez que uma rodada é salva
+            db_exportar_dados_js(db, "frontend/dados.js");
         }
 
         atualizar_placar(&placar, resultado);

@@ -99,3 +99,66 @@ void db_fechar(sqlite3 *db) {
         sqlite3_close(db);
     }
 }
+bool db_exportar_dados_js(sqlite3 *db, const char *caminho_js) {
+    PlacarBanco placar = {0};
+    if (!db_carregar_placar(db, &placar)) {
+        return false;
+    }
+
+    FILE *arquivo = fopen(caminho_js, "w");
+    if (arquivo == NULL) {
+        perror("Erro ao criar frontend/dados.js");
+        return false;
+    }
+
+    fprintf(arquivo, "// Arquivo gerado automaticamente pelo backend em C\n");
+    fprintf(arquivo, "const DADOS_JOGO = {\n");
+    fprintf(arquivo, "  placar: {\n");
+    fprintf(arquivo, "    total: %d,\n", placar.total_partidas);
+    fprintf(arquivo, "    vitorias: %d,\n", placar.vitorias);
+    fprintf(arquivo, "    derrotas: %d,\n", placar.derrotas);
+    fprintf(arquivo, "    empates: %d\n", placar.empates);
+    fprintf(arquivo, "  },\n");
+    fprintf(arquivo, "  historico: [\n");
+
+    const char *sql =
+        "SELECT escolha_jogador, escolha_pc, resultado, criado_em "
+        "FROM partidas "
+        "ORDER BY id DESC "
+        "LIMIT 20;";
+
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        fprintf(stderr, "Erro ao consultar historico: %s\n", sqlite3_errmsg(db));
+        fclose(arquivo);
+        return false;
+    }
+
+    bool primeiro = true;
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        const char *esc_jog = (const char *)sqlite3_column_text(stmt, 0);
+        const char *esc_pc  = (const char *)sqlite3_column_text(stmt, 1);
+        const char *res     = (const char *)sqlite3_column_text(stmt, 2);
+        const char *data    = (const char *)sqlite3_column_text(stmt, 3);
+
+        if (!primeiro) {
+            fprintf(arquivo, ",\n");
+        }
+        primeiro = false;
+
+        fprintf(arquivo,
+                "    { escolhaJogador: \"%s\", escolhaPc: \"%s\", resultado: \"%s\", dataHora: \"%s\" }",
+                esc_jog ? esc_jog : "",
+                esc_pc  ? esc_pc  : "",
+                res     ? res     : "",
+                data    ? data    : "");
+    }
+
+    sqlite3_finalize(stmt);
+
+    fprintf(arquivo, "\n  ]\n");
+    fprintf(arquivo, "};\n");
+    fclose(arquivo);
+
+    return true;
+}

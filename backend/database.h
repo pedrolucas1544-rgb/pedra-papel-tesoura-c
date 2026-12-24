@@ -19,5 +19,6 @@ bool db_salvar_partida(sqlite3 *db,
                        const char *resultado);
 bool db_carregar_placar(sqlite3 *db, PlacarBanco *placar);
 void db_fechar(sqlite3 *db);
+bool db_exportar_dados_js(sqlite3 *db, const char *caminho_js);
 
 #endif
