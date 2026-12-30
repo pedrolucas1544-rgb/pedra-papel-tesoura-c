@@ -94,43 +94,42 @@ bool db_carregar_placar(sqlite3 *db, PlacarBanco *placar) {
     return sucesso;
 }
 
-void db_fechar(sqlite3 *db) {
-    if (db != NULL) {
-        sqlite3_close(db);
+bool db_limpar_partidas(sqlite3 *db) {
+    const char *sql = "DELETE FROM partidas;";
+    char *erro_sql = NULL;
+
+    if (sqlite3_exec(db, sql, NULL, NULL, &erro_sql) != SQLITE_OK) {
+        fprintf(stderr, "Erro ao limpar historico: %s\n", erro_sql);
+        sqlite3_free(erro_sql);
+        return false;
     }
+
+    return true;
 }
-bool db_exportar_dados_js(sqlite3 *db, const char *caminho_js) {
+
+bool db_gerar_json_estado(sqlite3 *db, char *buffer, size_t tamanho_max) {
     PlacarBanco placar = {0};
     if (!db_carregar_placar(db, &placar)) {
         return false;
     }
 
-    FILE *arquivo = fopen(caminho_js, "w");
-    if (arquivo == NULL) {
-        perror("Erro ao criar frontend/dados.js");
+    size_t pos = 0;
+    int escrito = snprintf(
+        buffer + pos, tamanho_max - pos,
+        "{\"placar\":{\"total\":%d,\"vitorias\":%d,\"derrotas\":%d,\"empates\":%d},\"historico\":[",
+        placar.total_partidas, placar.vitorias, placar.derrotas, placar.empates
+    );
+    if (escrito < 0 || (size_t)escrito >= tamanho_max - pos) {
         return false;
     }
-
-    fprintf(arquivo, "// Arquivo gerado automaticamente pelo backend em C\n");
-    fprintf(arquivo, "const DADOS_JOGO = {\n");
-    fprintf(arquivo, "  placar: {\n");
-    fprintf(arquivo, "    total: %d,\n", placar.total_partidas);
-    fprintf(arquivo, "    vitorias: %d,\n", placar.vitorias);
-    fprintf(arquivo, "    derrotas: %d,\n", placar.derrotas);
-    fprintf(arquivo, "    empates: %d\n", placar.empates);
-    fprintf(arquivo, "  },\n");
-    fprintf(arquivo, "  historico: [\n");
+    pos += (size_t)escrito;
 
     const char *sql =
         "SELECT escolha_jogador, escolha_pc, resultado, criado_em "
-        "FROM partidas "
-        "ORDER BY id DESC "
-        "LIMIT 20;";
+        "FROM partidas ORDER BY id DESC LIMIT 20;";
 
     sqlite3_stmt *stmt = NULL;
     if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
-        fprintf(stderr, "Erro ao consultar historico: %s\n", sqlite3_errmsg(db));
-        fclose(arquivo);
         return false;
     }
 
@@ -141,24 +140,31 @@ bool db_exportar_dados_js(sqlite3 *db, const char *caminho_js) {
         const char *res     = (const char *)sqlite3_column_text(stmt, 2);
         const char *data    = (const char *)sqlite3_column_text(stmt, 3);
 
-        if (!primeiro) {
-            fprintf(arquivo, ",\n");
-        }
+        escrito = snprintf(
+            buffer + pos, tamanho_max - pos,
+            "%s{\"escolhaJogador\":\"%s\",\"escolhaPc\":\"%s\",\"resultado\":\"%s\",\"dataHora\":\"%s\"}",
+            primeiro ? "" : ",",
+            esc_jog ? esc_jog : "",
+            esc_pc  ? esc_pc  : "",
+            res     ? res     : "",
+            data    ? data    : ""
+        );
         primeiro = false;
 
-        fprintf(arquivo,
-                "    { escolhaJogador: \"%s\", escolhaPc: \"%s\", resultado: \"%s\", dataHora: \"%s\" }",
-                esc_jog ? esc_jog : "",
-                esc_pc  ? esc_pc  : "",
-                res     ? res     : "",
-                data    ? data    : "");
+        if (escrito < 0 || (size_t)escrito >= tamanho_max - pos) {
+            break;
+        }
+        pos += (size_t)escrito;
     }
 
     sqlite3_finalize(stmt);
 
-    fprintf(arquivo, "\n  ]\n");
-    fprintf(arquivo, "};\n");
-    fclose(arquivo);
+    escrito = snprintf(buffer + pos, tamanho_max - pos, "]}");
+    return (escrito >= 0 && (size_t)escrito < tamanho_max - pos);
+}
 
-    return true;
+void db_fechar(sqlite3 *db) {
+    if (db != NULL) {
+        sqlite3_close(db);
+    }
 }

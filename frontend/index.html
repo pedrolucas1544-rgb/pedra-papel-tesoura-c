@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pedra, Papel e Tesoura - Placar</title>
+    <title>Pedra, Papel e Tesoura</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,13 +11,50 @@
         <header class="topo">
             <div>
                 <h1>Pedra, Papel e Tesoura</h1>
-                <p class="subtitulo">Placar geral e histórico salvos em C + SQLite</p>
+                <p class="subtitulo">Jogue direto no navegador com backend em C + SQLite</p>
+                        <div class="acoes-topo">
+                <button id="btn-limpar" class="btn-limpar" type="button">Limpar Histórico</button>
+                <button id="btn-sair" class="btn-sair" type="button">Sair do Jogo</button>
             </div>
-            <button id="btn-atualizar" class="btn-atualizar" type="button">
-                Atualizar Placar
-            </button>
         </header>
 
+        <!-- Arena de Duelo -->
+        <section class="arena" aria-label="Arena da rodada">
+            <div class="combatente combatente-jogador">
+                <span class="nome-combatente">Você</span>
+                <div id="icone-jogador" class="icone-jogada"></div>
+                <span id="texto-jogador" class="texto-jogada">Escolha abaixo</span>
+            </div>
+
+            <div class="vs-bloco">
+                <span class="vs">VS</span>
+                <div id="mensagem-resultado" class="resultado-banner">Faça sua jogada!</div>
+            </div>
+
+            <div class="combatente combatente-pc">
+                <span class="nome-combatente">Máquina</span>
+                <div id="icone-pc" class="icone-jogada"></div>
+                <span id="texto-pc" class="texto-jogada">Aguardando</span>
+            </div>
+        </section>
+
+        <!-- Botões de Escolha -->
+        <section class="controles" aria-label="Escolha sua jogada">
+            <button class="btn-jogada" data-jogada="1" data-nome="Pedra" type="button">
+                <div class="icone-btn" data-svg="Pedra"></div>
+                <span>Pedra</span>
+            </button>
+            <button class="btn-jogada" data-jogada="2" data-nome="Papel" type="button">
+                <div class="icone-btn" data-svg="Papel"></div>
+                <span>Papel</span>
+            </button>
+            <button class="btn-jogada" data-jogada="3" data-nome="Tesoura" type="button">
+                <div class="icone-btn" data-svg="Tesoura"></div>
+                <span>Tesoura</span>
+            </button>
+        </section>
+
+        <!-- Placar Geral -->
         <section class="placar" aria-label="Placar geral">
             <div class="card total">
                 <span class="label">Partidas</span>
@@ -41,6 +78,7 @@
             </div>
         </section>
 
+        <!-- Histórico -->
         <section class="historico-secao">
             <h2>Últimas 20 Partidas</h2>
             <div class="tabela-wrapper">
@@ -53,84 +91,12 @@
                             <th>Data / Hora</th>
                         </tr>
                     </thead>
-                    <tbody id="historico">
-                        <tr>
-                            <td colspan="4" class="vazio">Carregando partidas...</td>
-                        </tr>
-                    </tbody>
+                    <tbody id="historico"></tbody>
                 </table>
             </div>
         </section>
     </main>
 
-    <!-- Carrega os dados gerados pelo backend em C -->
-    <script src="dados.js"></script>
-    <script>
-        function renderizarPainel() {
-            const tbody = document.getElementById("historico");
-            tbody.replaceChildren();
-
-            if (typeof DADOS_JOGO === "undefined") {
-                const tr = document.createElement("tr");
-                const td = document.createElement("td");
-                td.colSpan = 4;
-                td.className = "vazio";
-                td.textContent = "Nenhum dado encontrado. Execute o jogo em C primeiro.";
-                tr.appendChild(td);
-                tbody.appendChild(tr);
-                return;
-            }
-
-            const { placar, historico } = DADOS_JOGO;
-            const taxa = placar.total > 0
-                ? ((placar.vitorias * 100) / placar.total).toFixed(1)
-                : "0.0";
-
-            document.getElementById("total").textContent = placar.total;
-            document.getElementById("vitorias").textContent = placar.vitorias;
-            document.getElementById("derrotas").textContent = placar.derrotas;
-            document.getElementById("empates").textContent = placar.empates;
-            document.getElementById("aproveitamento").textContent = `${taxa}%`;
-
-            if (!historico || historico.length === 0) {
-                const tr = document.createElement("tr");
-                const td = document.createElement("td");
-                td.colSpan = 4;
-                td.className = "vazio";
-                td.textContent = "Nenhuma partida registrada ainda.";
-                tr.appendChild(td);
-                tbody.appendChild(tr);
-                return;
-            }
-
-            historico.forEach((partida) => {
-                const tr = document.createElement("tr");
-
-                const tdJogador = document.createElement("td");
-                tdJogador.textContent = partida.escolhaJogador;
-
-                const tdPc = document.createElement("td");
-                tdPc.textContent = partida.escolhaPc;
-
-                const tdResultado = document.createElement("td");
-                const badge = document.createElement("span");
-                badge.className = `badge ${partida.resultado.toLowerCase()}`;
-                badge.textContent = partida.resultado === "Vitoria" ? "Vitória" : partida.resultado;
-                tdResultado.appendChild(badge);
-
-                const tdData = document.createElement("td");
-                tdData.textContent = partida.dataHora;
-
-                tr.append(tdJogador, tdPc, tdResultado, tdData);
-                tbody.appendChild(tr);
-            });
-        }
-
-        document.getElementById("btn-atualizar").addEventListener("click", () => {
-            window.location.reload();
-        });
-
-        renderizarPainel();
-    </script>
+    <script src="script.js"></script>
 </body>
 </html>
